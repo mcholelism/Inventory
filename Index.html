@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventory System with Network Messaging</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(rgba(9, 9, 11, 0.85), rgba(9, 9, 11, 0.85)), 
+                  url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=2070&auto=format&fit=crop') no-repeat center center fixed;
+      background-size: cover;
+      padding: 10px;
+      margin: 0;
+      color: #e4e4e7;
+    }
+    
+    #securityOverlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(9, 9, 11, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 30px;
+      background: rgba(24, 24, 27, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+      box-sizing: border-box;
+    }
+    .auth-card h2 {
+      margin-top: 0;
+      margin-bottom: 20px;
+      font-size: 22px;
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+    .auth-field-group {
+      margin-bottom: 14px;
+    }
+    .auth-field-group label {
+      display: block;
+      font-size: 12px;
+      color: #a1a1aa;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    .auth-field-group input, .auth-field-group select {
+      width: 100%;
+      padding: 11px;
+      background: #18181b;
+      border: 1px solid #3f3f46;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 15px;
+      box-sizing: border-box;
+    }
+    .auth-field-group input:focus, .auth-field-group select:focus {
+      outline: none;
+      border-color: #2563eb;
+    }
+    .auth-primary-btn {
+      background: #2563eb;
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      margin-top: 8px;
+      border: none;
+      cursor: pointer;
+      border-radius: 5px;
+      color: white;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    .auth-primary-btn:hover {
+      background: #1d4ed8;
+    }
+
+    #passwordModal, #accountModal, #manageUsersModal, #networkChatModal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(5px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+    }
+
+    .brand-header {
+      text-align: center;
+      margin-bottom: 20px;
+      margin-top: 10px;
+    }
+    .brand-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffffff;
+      margin: 0;
+      text-transform: uppercase;
+    }
+    .brand-subtitle {
+      font-size: 12px;
+      font-weight: bold;
+      color: #a1a1aa;
+      margin: 5px 0 0 0;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+    }
+    .container {
+      width: 100%;
+      max-width: 1050px;
+      margin: auto;
+      background: rgba(24, 24, 27, 0.85);
+      padding: 15px;
+      border-radius: 10px;
+      box-shadow: 0px 8px 32px rgba(0,0,0,0.5);
+      box-sizing: border-box;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(8px);
+    }
+    h2, h3 {
+      color: #f4f4f5;
+    }
+    .system-controls-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 15px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .operator-profile-block {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .avatar-upload-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .operator-buttons-subrow {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .system-actions-block {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .form-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .form-group input, .form-group select {
+      flex: 1 1 200px;
+      padding: 12px;
+      margin: 0;
+      box-sizing: border-box;
+      font-size: 16px;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      color: #fff;
+      border-radius: 5px;
+    }
+    .form-group input::placeholder {
+      color: #71717a;
+    }
+    button {
+      padding: 12px 15px;
+      border: none;
+      cursor: pointer;
+      border-radius: 5px;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      transition: background 0.2s, opacity 0.2s;
+    }
+    .add-btn { background: #2563eb; width: 100%; }
+    .add-btn:hover { background: #1d4ed8; }
+    .buy-btn { background: #16a34a; width: 100%; box-sizing: border-box; padding: 8px; }
+    .buy-btn:hover { background: #15803d; }
+    .clear-btn { background: #dc2626; }
+    .clear-btn:hover { background: #b91c1c; }
+    .pdf-btn { background: #7c3aed; } 
+    .pdf-btn:hover { background: #6d28d9; }   
+    .report-btn, .sort-btn {
+       background: #f59e0b;
+       color: #000000 !important;
+       font-weight: bold;
+     } 
+    .report-btn:hover, .sort-btn:hover { background: #d97706; }   
+    
+    .excel-toolbar {
+      background: rgba(39, 39, 42, 0.6);
+      border: 1px dashed #16a34a;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    .excel-action-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .excel-btn-download {
+      background: #16a34a;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .excel-upload-label {
+      background: #2563eb;
+      color: white;
+      padding: 12px 15px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    #excelFileInput { display: none; }
+
+    .edit-btn { background: #0891b2; padding: 8px; font-size: 13px; width: 100%; box-sizing: border-box; }
+    .delete-item-btn { background: #e11d48; padding: 8px; font-size: 13px; width: 100%; box-sizing: border-box; }
+    .cancel-basket-btn { background: #be123c; padding: 6px 10px; font-size: 12px; }
+    .print-batch-btn { background: #4b6584; font-size: 13px; padding: 8px 12px; font-weight: bold; }
+    .low-stock { color: #f43f5e !important; font-weight: bold; }
+    .out-of-stock { background-color: rgba(244, 63, 94, 0.15) !important; color: #fda4af !important; font-weight: bold; }
+    .okay-btn { background: #16a34a; font-size: 18px; font-weight: bold; padding: 14px 25px; width: 100%; }
+    
+    .system-btn { background: #52525b; padding: 10px 12px; font-size: 13px; }
+    .system-btn:hover { background: #3f3f46; }
+    .password-btn { background: #0f766e; }
+    .account-btn { background: #d97706; }
+    .delete-btn { background: #dc2626; }
+    .logout-btn { background: #4b5563; }
+    .chat-btn { background: #2563eb; position: relative; }
+    .chat-btn:hover { background: #1d4ed8; }
+    .chat-badge-notify {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-weight: bold;
+      box-shadow: 0 0 5px rgba(0,0,0,0.5);
+      display: none;
+    }
+
+    .table-responsive-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 10px;
+      border: 1px solid #3f3f46;
+      border-radius: 6px;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    table, th, td { border: 1px solid #3f3f46; }
+    th { background: #1d4ed8; color: white; padding: 12px 10px; font-size: 14px; }
+    td { padding: 12px 10px; text-align: center; font-size: 14px; background: #27272a; }
+    .section { margin-top: 25px; border-top: 1px solid #3f3f46; padding-top: 20px; }
+    .total { font-size: 20px; font-weight: bold; margin-top: 15px; color: #4ade80; }
+    .basket-total-box { font-size: 18px; font-weight: bold; color: #fb923c; margin-top: 10px; text-align: right; }
+    .report-box { background: #27272a; padding: 15px; border-left: 5px solid #f59e0b; margin-top: 15px; }
+    .report-actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+    .search-controls { margin-top: 15px; margin-bottom: 15px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } 
+    .search-controls input { flex: 1 1 250px; padding: 12px; font-size: 16px; } 
+    .inventory-window, #carbonCopyLogs { width: 100%; height: 320px; overflow-y: auto; background: rgba(24, 24, 27, 0.4); box-sizing: border-box; }
+    .batch-container { background: #2e2a14; border: 1px dashed #ca8a04; padding: 12px; margin-bottom: 15px; border-radius: 6px; }
+    .batch-header { font-weight: bold; color: #e4e4e7; border-bottom: 1px solid #3f3f46; padding-bottom: 5px; display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 12px; }
+    .cc-watermark { color: #fca5a5; font-size: 10px; font-style: italic; }
+    .batch-actions-wrapper { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 10px; }
+    .unlisted-box { background: #202023; border: 1px solid #3f3f46; padding: 15px; border-radius: 8px; margin-top: 15px; }
+    .unlisted-btn { background: #10b981; font-weight: bold; width: 100%; }
+    .history-actions-row, .report-actions-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+    .history-actions-row button, .report-actions-row button { flex: 1 1 140px; }
+    
+    .autosave-top-bar {
+      max-width: 1050px;
+      margin: 0 auto 10px auto;
+      padding: 0 5px;
+      text-align: right;
+    }
+    .autosave-badge {
+      font-size: 11px;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      padding: 4px 8px;
+      border-radius: 4px;
+      color: #a1a1aa;
+      display: inline-block;
+    }
+
+    .user-list-container { max-height: 200px; overflow-y: auto; margin-top: 15px; border: 1px solid #3f3f46; border-radius: 6px; background: #18181b; }
+    .user-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #27272a; gap: 10px; }
+    .user-item span { font-weight: bold; color: #fff; word-break: break-all; }
+    .user-delete-btn { background: #e11d48; padding: 6px 12px; font-size: 12px; border-radius: 4px; flex-shrink: 0; }
+
+    .avatar-wrapper { display: flex; align-items: center; margin-bottom: 0; }
+    .avatar-img { width: 75px; height: 75px; object-fit: cover; border-radius: 50%; border: 2px solid #22c55e; background: #27272a; display: none; margin-bottom: 0; }
+    .avatar-upload-lbl { font-size: 11px; background: #3f3f46; color: #e4e4e7; padding: 10px 14px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-bottom: 0; display: inline-block; }
+    #avatarFileInput { display: none; }
+
+    .chat-log-box {
+      height: 180px;
+      overflow-y: auto;
+      background: #141416;
+      border: 1px solid #27272a;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 15px;
+      box-sizing: border-box;
+    }
+    .chat-msg-row {
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 6px 8px;
+      border-radius: 4px;
+      background: #1f1f23;
+    }
+    .chat-msg-timestamp {
+      font-size: 10px;
+      color: #71717a;
+      float: right;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .brand-title { font-size: 24px; }
+      td, th { padding: 8px 6px; font-size: 13px; }
+      .system-controls-top { flex-direction: column; align-items: center; }
+      .operator-profile-block { align-items: center; text-align: center; }
+      .avatar-upload-row { flex-direction: column; align-items: center; }
+      .system-actions-block { justify-content: center; width: 100%; }
+      .autosave-top-bar { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="securityOverlay">
+  <div class="auth-card" id="loginCardView">
+    <div class="brand-header" style="margin-bottom: 15px;">
+      <div class="brand-title" style="font-size: 22px;">STREETSCAPE</div>
+      <div class="brand-subtitle" style="font-size: 9px; letter-spacing: 0.2em;">SYSTEM ACCESS LOG</div>
+    </div>
+    <h2>Terminal Login</h2>
+    <div class="auth-field-group">
+      <label for="loginUser">Username</label>
+      <input type="text" id="loginUser" placeholder="Enter username">
+    </div>
+    <div class="auth-field-group">
+      <label for="loginPass">Password</label>
+      <input type="password" id="loginPass" placeholder="Enter password" onkeydown="if(event.key==='Enter') executeLoginAction()">
+    </div>
+    <button class="auth-primary-btn" onclick="executeLoginAction()">Authenticate</button>
+  </div>
+</div>
+
+<div id="passwordModal">
+  <div class="auth-card" style="background: #1c1c1e;">
+    <h2 style="color: #0b9488; margin-bottom: 18px;">⚙ Change Access Password</h2>
+    <div class="auth-field-group">
+      <label>Confirm Account Username</label>
+      <input type="text" id="passConfirmUser" placeholder="Type current username">
+    </div>
+    <div class="auth-field-group">
+      <label>Old Existing Password</label>
+      <input type="password" id="passOldValue" placeholder="Type old password">
+    </div>
+    <div class="auth-field-group">
+      <label>Brand New Secure Password</label>
+      <input type="password" id="passNewValue" placeholder="Type new password">
+    </div>
+    <div style="display: flex; gap: 10px; margin-top: 15px;">
+      <button class="clear-btn" style="flex: 1;" onclick="closePasswordModalView()">Cancel</button>
+      <button class="add-btn" style="flex: 1; background: #0b9488;" onclick="executePasswordModification()">Update Key</button>
+    </div>
+  </div>
+</div>
+
+<div id="accountModal">
+  <div class="auth-card" style="background: #1c1c1e;">
+    <div class="brand-header" style="margin-bottom: 15px;">
+      <div class="brand-title" style="font-size: 20px; color: #d97706;">STREETSCAPE</div>
+      <div class="brand-subtitle" style="font-size: 9px; letter-spacing: 0.2em;">SYSTEM ACCESS REGISTRY</div>
+    </div>
+    <h2 style="color: #d97706;">Create New Account</h2>
+    <div class="auth-field-group">
+      <label for="regUser">Choose Username</label>
+      <input type="text" id="regUser" placeholder="Enter custom username">
+    </div>
+    <div class="auth-field-group">
+      <label for="regPass1">Secure Password</label>
+      <input type="password" id="regPass1" placeholder="Create password">
+    </div>
+    <div class="auth-field-group">
+      <label for="regPass2">Confirm Password</label>
+      <input type="password" id="regPass2" placeholder="Re-type password">
+    </div>
+    <div style="display: flex; gap: 10px; margin-top: 15px;">
+      <button class="clear-btn" style="flex: 1;" onclick="closeAccountModalView()">Cancel</button>
+      <button class="add-btn" style="flex: 1; background:#16a34a;" onclick="executeRegistrationAction()">Register Account</button>
+    </div>
+  </div>
+</div>
+
+<div id="manageUsersModal">
+  <div class="auth-card" style="background: #1c1c1e;">
+    <h2 style="color: #dc2626; margin-bottom: 15px;">👥 Manage System Users</h2>
+    <p style="font-size: 13px; color: #a1a1aa; margin: 0 0 10px 0;">Review credentials and user profiles configuration details below.</p>
+    <div class="user-list-container" id="userManagementRegistryContainer"></div>
+    <div style="margin-top: 20px;">
+      <button class="system-btn" style="width: 100%; background: #3f3f46;" onclick="closeManageUsersModalView()">Close Manager Window</button>
+    </div>
+  </div>
+</div>
+
+<div id="networkChatModal">
+  <div class="auth-card" style="background: #18181b; max-width: 480px; border-color: #2563eb;">
+    <h2 style="color: #3b82f6; text-align: left; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+      <span>📬 Network Messenger</span>
+      <span id="peerNetworkStatusBadge" style="font-size: 11px; color:#a1a1aa; font-weight:normal;">Connecting...</span>
+    </h2>
+    
+    <div class="chat-log-box" id="networkChatContainerLog"></div>
+
+    <div class="auth-field-group">
+      <label for="chatTargetSelect">Target Recipient Account</label>
+      <select id="chatTargetSelect"></select>
+    </div>
+
+    <div class="auth-field-group">
+      <label for="chatMessageInput">Message Content String</label>
+      <input type="text" id="chatMessageInput" placeholder="Type data sequence string..." onkeydown="if(event.key==='Enter') executeSendDirectMessage()">
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 15px;">
+      <button class="clear-btn" style="flex: 1; background: #3f3f46;" onclick="closeNetworkChatModalView()">Close</button>
+      <button class="add-btn" style="flex: 2; background: #2563eb;" onclick="executeSendDirectMessage()">Send Message</button>
+    </div>
+  </div>
+</div>
+
+<div class="autosave-top-bar">
+  <div id="autosaveBadge" class="autosave-badge">Autosave: Idle</div>
+</div>
+
+<div class="container">
+  <div class="brand-header">
+    <div class="brand-title">STREETSCAPE</div>
+    <div class="brand-subtitle">S&nbsp;&nbsp;i&nbsp;&nbsp;n&nbsp;&nbsp;c&nbsp;&nbsp;e&nbsp;&nbsp;&nbsp;&nbsp;2&nbsp;&nbsp;0&nbsp;&nbsp;0&nbsp;&nbsp;5</div>
+  </div>
+
+  <div class="system-controls-top">
+    <div class="operator-profile-block">
+      <div class="avatar-upload-row">
+        <div class="avatar-wrapper">
+          <img id="operatorAvatarBadgeDisplay" class="avatar-img" alt="User ID Card Preview">
+        </div>
+        <label for="avatarFileInput" class="avatar-upload-lbl">📤 Upload ID Card Photo</label>
+        <input type="file" id="avatarFileInput" accept="image/*" onchange="executeAvatarUploadProcessing(event)">
+      </div>
+      
+      <div id="operatorDisplayBadge" style="font-size: 28px; font-weight: bold; color: #22c55e; padding-left: 5px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">HI! NONE 🖕</div>
+      
+      <div class="operator-buttons-subrow">
+        <button class="system-btn chat-btn" onclick="openNetworkChatModalView()">
+          📬 DM Network 
+          <span id="chatGlobalNotifyIndicatorBadge" class="chat-badge-notify">0</span>
+        </button>
+        
+        <button id="adminCreateUserBtn" class="system-btn account-btn" style="display: none;" onclick="openAccountModalView()">👤 Create User Account</button>
+        <button id="adminManageUsersBtn" class="system-btn delete-btn" style="display: none;" onclick="openManageUsersModalView()">👥 Delete User Accounts</button>
+        <button class="system-btn password-btn" onclick="openPasswordModalView()">⚙ Change Password</button>
+      </div>
+    </div>
+    
+    <div class="system-actions-block">
+      <button class="system-btn" onclick="saveInventory(false)">Save</button>
+      <button class="system-btn" onclick="loadInventory()">Recover Saved Data</button>
+      <button class="system-btn logout-btn" onclick="executeLogoutAction()">🔒 Log Out</button>
+    </div>
+  </div>
+
+<div>
+  <h2>Add New Item to Catalog</h2>
+  <div class="form-group">
+    <input type="text" id="itemName" placeholder="Item Name" oninput="this.value = this.value.toUpperCase()">
+    <input type="number" id="itemPrice" placeholder="Price (₱)">
+    <input type="number" id="itemQty" placeholder="Quantity">
+    <button class="add-btn" onclick="addItem()">Add Item</button>
+  </div>
+</div>
+
+  <div class="section">
+    <h2>Inventory List</h2>
+    
+    <div class="excel-toolbar">
+      <span style="font-size: 14px; font-weight: bold; color: #4ade80;">📊 Excel Bulk Actions:</span>
+      <div class="excel-action-group">
+        <button class="excel-btn-download" onclick="exportInventoryToExcel()">📥 Download Inventory (.xlsx)</button>
+        <label for="excelFileInput" class="excel-upload-label">📤 Upload / Sync Spreadsheet</label>
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls" onchange="importInventoryFromExcel(event)">
+      </div>
+    </div>
+     
+    <div class="search-controls">
+      <input type="text" id="searchBar" onkeyup="filterInventory()" placeholder="🔎 Search item by name...">
+      <button class="sort-btn" onclick="sortInventoryAlphabetically()">Sort Alphabetically (A-Z)</button>
+    </div>
+
+    <div class="table-responsive-wrapper">
+      <div class="inventory-window">
+        <table id="inventoryTable">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Price</th>
+              <th>Quantity</th>
+              <th style="width: 80px;">Buy</th>
+              <th style="width: 80px;">Edit</th>
+              <th style="width: 80px;">Delete</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="unlisted-box">
+      <h3 style="margin-top: 0; color: #93c5fd;">Add Custom / Unlisted Item Purchase</h3>
+      <div class="form-group">
+        <input type="text" id="customName" placeholder="Unlisted Item Name (e.g., Special Service)" oninput="this.value = this.value.toUpperCase()">
+        <input type="number" id="customPrice" placeholder="Editable Price (₱)" step="0.01">
+        <input type="number" id="customQty" placeholder="Quantity Purchased" min="1" value="1">
+        <button class="unlisted-btn" onclick="purchaseUnlistedItem()">+ Add to Basket</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="activeBasketSection" style="display:none;">
+    <h2 style="color: #fb923c;">Active Order Basket (Pending Checkout)</h2>
+    <div class="table-responsive-wrapper">
+      <table id="activeBasketTable">
+        <thead>
+          <tr>
+            <th>Item Name</th>
+            <th>Quantity</th>
+            <th>Price</th>
+            <th>Subtotal</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="basket-total-box" id="basketTotalDisplay">Current Basket Total: ₱0.00</div>
+    <div style="text-align: right; margin-top: 15px;">
+      <button class="okay-btn" onclick="finalizeBatchOrder()">✔ Okay - Complete Batch Order</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Generate Sales & Analytics Reports</h2>
+    <div class="form-group">
+      <select id="timeframeSelect">
+        <option value="daily">Daily (Today)</option>
+        <option value="weekly">Weekly (Past 7 Days)</option>
+        <option value="monthly">Monthly (Current Month)</option>
+        <option value="yearly">Yearly (Current Year)</option>
+      </select>
+      <button class="report-btn" onclick="generateTimeframeReport()">Generate Report</button>
+    </div>
+       
+    <div id="reportContainer" style="display: none;" class="report-box">
+      <h3 id="reportTitle" style="margin-top:0;">Report</h3>
+      <div id="reportSummary"></div>
+      <div class="report-actions-row">
+        <button class="pdf-btn" onclick="downloadReportPDF()">Download Report PDF</button>
+        <button class="clear-btn" onclick="clearReportDisplay()">Clear Report</button>
+      </div>
+    </div>
+  </div>
+
+ <div class="section">
+    <h2>Carbon Copy (CC) Batch History</h2>
+    <div class="table-responsive-wrapper">
+      <div id="carbonCopyLogs" style="padding: 10px;">
+        <p style="color: #a1a1aa; font-style: italic; margin: 0;">No finalized transaction batches recorded yet.</p>
+      </div>
+    </div>
+    <div class="total" id="grandTotal">Grand Total Revenue: ₱0.00</div>
+    <div class="history-actions-row">
+      <button class="clear-btn" onclick="clearHistory()">Clear History</button>
+      <button class="pdf-btn" onclick="downloadPDF()">Download Full Summary PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let inventory = [];
+  let currentBasket = []; 
+  let orderBatches = []; 
+  let currentFilteredReport = []; 
+  let currentReportType = "";
+  let unreadMessageCounter = 0;
+
+  // P2P Mesh Variables
+  let myPeerInstance = null;
+  let networkChatMessagesArchive = [];
+  let peerActiveConnectionsMap = {};
+
+  const INITIAL_DEFAULT_USER = "admin";
+  const INITIAL_DEFAULT_PASS = "streetscape2007";
+  
+  // Audio configuration initialization
+  const buySoundEffect = new Audio('https://assets.mixkit.co/active_storage/sfx/911/911-200.wav');
+
+  window.onload = function() {
+    initAuthRegistryEngine();
+    loadInventory();
+    startAutosaveLoop();
+  };
+
+  function startAutosaveLoop() {
+    setInterval(() => { saveInventory(true); }, 30000);
+  }
+
+  /* --- DATA SECURITY AUTHENTICATION SYSTEM LOGIC ENGINE --- */
+  function initAuthRegistryEngine() {
+    if (!localStorage.getItem("user_registry_db")) {
+      const dbFallback = {};
+      dbFallback[INITIAL_DEFAULT_USER] = INITIAL_DEFAULT_PASS;
+      localStorage.setItem("user_registry_db", JSON.stringify(dbFallback));
+    }
+    
+    const loggedInUser = sessionStorage.getItem("active_session_username");
+    if (sessionStorage.getItem("active_session_state") === "true" && loggedInUser) {
+      document.getElementById("securityOverlay").style.display = "none";
+      document.getElementById("operatorDisplayBadge").innerHTML = "HI! " + loggedInUser.toUpperCase() + " 🖕";
+      
+      toggleAdminFeatures(loggedInUser);
+      renderActiveAvatarIdentityCard(loggedInUser);
+      initNetworkMessengerEngine(loggedInUser.toLowerCase());
+    } else {
+      document.getElementById("securityOverlay").style.display = "flex";
+      document.getElementById("loginUser").focus();
+    }
+  }
+
+  function toggleAdminFeatures(username) {
+    const adminBtn = document.getElementById("adminCreateUserBtn");
+    const manageBtn = document.getElementById("adminManageUsersBtn");
+    if (username.toLowerCase() === "admin") {
+      adminBtn.style.display = "inline-block";
+      manageBtn.style.display = "inline-block";
+    } else {
+      adminBtn.style.display = "none";
+      manageBtn.style.display = "none";
+    }
+  }
+
+  function openAccountModalView() {
+    if ((sessionStorage.getItem("active_session_username") || "").toLowerCase() !== "admin") return;
+    document.getElementById("accountModal").style.display = "flex";
+    document.getElementById("regUser").focus();
+  }
+
+  function closeAccountModalView() {
+    document.getElementById("accountModal").style.display = "none";
+    document.getElementById("regUser").value = "";
+    document.getElementById("regPass1").value = "";
+    document.getElementById("regPass2").value = "";
+  }
+
+  /* --- USER ACCOUNT MANAGEMENT / POPUP MODAL ENGINE --- */
+  function openManageUsersModalView() {
+    if ((sessionStorage.getItem("active_session_username") || "").toLowerCase() !== "admin") return;
+    renderUserManagementRowInterface();
+    document.getElementById("manageUsersModal").style.display = "flex";
+  }
+
+  function closeManageUsersModalView() {
+    document.getElementById("manageUsersModal").style.display = "none";
+  }
+
+  function renderUserManagementRowInterface() {
+    const container = document.getElementById("userManagementRegistryContainer");
+    container.innerHTML = "";
+    const registry = JSON.parse(localStorage.getItem("user_registry_db")) || {};
+    const usernames = Object.keys(registry);
+    
+    usernames.forEach(user => {
+      const isCoreAdmin = (user.toLowerCase() === "admin");
+      const userPassword = registry[user] || "";
+      container.innerHTML += `
+        <div class="user-item">
+          <span>
+            ${user.toUpperCase()} ${isCoreAdmin ? '<small style="color:#a1a1aa;">(Core Root)</small>' : ''} 
+            <br>
+            <small style="color: #fb923c; font-weight: normal;">Key: ${userPassword}</small>
+          </span>
+          ${isCoreAdmin ? '' : `<button class="user-delete-btn" onclick="executeUserAccountDeletion('${user}')">Delete</button>`}
+        </div>
+      `;
+    });
+  }
+
+  function executeUserAccountDeletion(usernameToDelete) {
+    if (usernameToDelete.toLowerCase() === "admin") return;
+    if (confirm(`Delete the user profile container for: "${usernameToDelete.toUpperCase()}"?`)) {
+      const registry = JSON.parse(localStorage.getItem("user_registry_db"));
+      if (registry[usernameToDelete] !== undefined) {
+        delete registry[usernameToDelete];
+        localStorage.setItem("user_registry_db", JSON.stringify(registry));
+        localStorage.removeItem(`avatar_profile_img_${usernameToDelete}`);
+        alert(`✔ User profile registration for "${usernameToDelete.toUpperCase()}" scrubbed.`);
+        renderUserManagementRowInterface();
+      }
+    }
+  }
+
+  /* --- PROFILE IMAGE AVATAR ENGAGEMENT SUBSTRUCTURE --- */
+  function executeAvatarUploadProcessing(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const activeUser = sessionStorage.getItem("active_session_username");
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        localStorage.setItem(`avatar_profile_img_${activeUser.toLowerCase()}`, e.target.result);
+        renderActiveAvatarIdentityCard(activeUser);
+      } catch (err) {
+        alert("Memory Warning: Image file exceeds standard memory capacity limits.");
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderActiveAvatarIdentityCard(username) {
+    const targetElement = document.getElementById("operatorAvatarBadgeDisplay");
+    const savedDataUrl = localStorage.getItem(`avatar_profile_img_${username.toLowerCase()}`);
+    if (savedDataUrl) {
+      targetElement.src = savedDataUrl;
+      targetElement.style.display = "block";
+    } else {
+      targetElement.style.display = "none";
+    }
+  }
+
+  /* --- REAL-TIME WEB PEER (P2P) MESSAGING ENGINE --- */
+  function initNetworkMessengerEngine(usernameKey) {
+    const statusBadge = document.getElementById("peerNetworkStatusBadge");
+    const cleanUsername = usernameKey.toLowerCase().trim();
+    const assignedPeerId = "streetscape-user-" + cleanUsername;
+
+    if (myPeerInstance) {
+      try { myPeerInstance.destroy(); } catch(e) {}
+    }
+
+    myPeerInstance = new Peer(assignedPeerId);
+
+    myPeerInstance.on('open', (id) => {
+      statusBadge.innerText = "Online (" + cleanUsername.toUpperCase() + ")";
+      statusBadge.style.color = "#4ade80";
+    });
+
+    myPeerInstance.on('error', (err) => {
+      console.error("PeerJS Connectivity Error:", err);
+      statusBadge.innerText = "Network Offline";
+      statusBadge.style.color = "#f43f5e";
+    });
+
+    myPeerInstance.on('connection', (conn) => {
+      peerActiveConnectionsMap[conn.peer] = conn;
+      setupPeerDataReceiverHooks(conn);
+    });
+  }
+
+  function setupPeerDataReceiverHooks(conn) {
+    conn.on('data', (dataPayload) => {
+      if (dataPayload && dataPayload.text) {
+        networkChatMessagesArchive.push(dataPayload);
+        
+        if (document.getElementById("networkChatModal").style.display === "flex") {
+          renderNetworkChatStreamLog();
+        } else {
+          unreadMessageCounter++;
+          const badge = document.getElementById("chatGlobalNotifyIndicatorBadge");
+          badge.innerText = unreadMessageCounter;
+          badge.style.display = "inline-block";
+        }
+      }
+    });
+
+    conn.on('close', () => {
+      delete peerActiveConnectionsMap[conn.peer];
+    });
+  }
+
+  function openNetworkChatModalView() {
+    const activeUser = sessionStorage.getItem("active_session_username");
+    if (!activeUser) return;
+
+    document.getElementById("networkChatModal").style.display = "flex";
+    
+    const targetSelect = document.getElementById("chatTargetSelect");
+    targetSelect.innerHTML = "";
+    
+    const registry = JSON.parse(localStorage.getItem("user_registry_db")) || {};
+    Object.keys(registry).forEach(user => {
+      if (user.toLowerCase() !== activeUser.toLowerCase()) {
+        targetSelect.innerHTML += `<option value="${user.toLowerCase()}">👤 PM: ${user.toUpperCase()}</option>`;
+      }
+    });
+
+    unreadMessageCounter = 0;
+    document.getElementById("chatGlobalNotifyIndicatorBadge").style.display = "none";
+    renderNetworkChatStreamLog();
+    document.getElementById("chatMessageInput").focus();
+  }
+
+  function closeNetworkChatModalView() {
+    document.getElementById("networkChatModal").style.display = "none";
+    document.getElementById("chatMessageInput").value = "";
+  }
+
+  function executeSendDirectMessage() {
+    const activeUser = sessionStorage.getItem("active_session_username") || "system";
+    const targetUsername = document.getElementById("chatTargetSelect").value;
+    const msgText = document.getElementById("chatMessageInput").value.trim();
+
+    if (!msgText) return;
+
+    const messagePayload = {
+      sender: activeUser.toLowerCase(),
+      recipient: targetUsername.toLowerCase(),
+      text: msgText,
+      timestamp: new Date().toISOString()
+    };
+
+    const targetPeerAddress = "streetscape-user-" + targetUsername.toLowerCase();
+
+    if (peerActiveConnectionsMap[targetPeerAddress] && peerActiveConnectionsMap[targetPeerAddress].open) {
+      peerActiveConnectionsMap[targetPeerAddress].send(messagePayload);
+      networkChatMessagesArchive.push(messagePayload);
+      renderNetworkChatStreamLog();
+      document.getElementById("chatMessageInput").value = "";
+    } else {
+      const outboundChannel = myPeerInstance.connect(targetPeerAddress);
+      
+      outboundChannel.on('open', () => {
+        peerActiveConnectionsMap[targetPeerAddress] = outboundChannel;
+        outboundChannel.send(messagePayload);
+        networkChatMessagesArchive.push(messagePayload);
+        renderNetworkChatStreamLog();
+        document.getElementById("chatMessageInput").value = "";
+        setupPeerDataReceiverHooks(outboundChannel);
+      });
+
+      setTimeout(() => {
+        if (!peerActiveConnectionsMap[targetPeerAddress] || !peerActiveConnectionsMap[targetPeerAddress].open) {
+          alert("Could not reach " + targetUsername.toUpperCase() + ". Verify they are logged into their application terminal on the local network cloud environment.");
+          outboundChannel.close();
+        }
+      }, 3500);
+    }
+  }
+
+  function renderNetworkChatStreamLog() {
+    const container = document.getElementById("networkChatContainerLog");
+    container.innerHTML = "";
+    
+    const activeUser = (sessionStorage.getItem("active_session_username") || "").toLowerCase();
+
+    if (networkChatMessagesArchive.length === 0) {
+      container.innerHTML = `<div style="color:#71717a; text-align:center; font-style:italic; padding-top:40px;">No PMs exchanged over cross-IP network yet.</div>`;
+      return;
+    }
+
+    networkChatMessagesArchive.forEach(msg => {
+      const isSentByMe = msg.sender === activeUser;
+      
+      let scopeLabel = isSentByMe ? `To: ${msg.recipient.toUpperCase()}` : `From: ${msg.sender.toUpperCase()}`;
+      let backgroundHighlight = isSentByMe ? "rgba(16, 185, 129, 0.12)" : "rgba(217, 119, 6, 0.15)";
+      let textAccentColor = isSentByMe ? "#a7f3d0" : "#fef08a";
+
+      const formattedTime = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      container.innerHTML += `
+        <div class="chat-msg-row" style="background: ${backgroundHighlight}; border-left: 3px solid ${isSentByMe ? '#10b981' : '#d97706'};">
+          <span class="chat-msg-timestamp">${formattedTime}</span>
+          <strong style="color: ${textAccentColor}; font-size:11px; display:block; margin-bottom:2px;">${scopeLabel}</strong>
+          <span style="color:#e4e4e7; word-break: break-all;">${msg.text}</span>
+        </div>
+      `;
+    });
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function executeRegistrationAction() {
+    const user = document.getElementById("regUser").value.trim().toLowerCase();
+    const pass1 = document.getElementById("regPass1").value;
+    const pass2 = document.getElementById("regPass2").value;
+
+    if (!user || !pass1 || !pass2) return alert("All fields are required.");
+    if (pass1 !== pass2) return alert("Passwords do not match.");
+
+    const registry = JSON.parse(localStorage.getItem("user_registry_db"));
+    if (registry[user] !== undefined) return alert("Username already exists.");
+
+    registry[user] = pass1;
+    localStorage.setItem("user_registry_db", JSON.stringify(registry));
+    alert(`✔ User account "${user.toUpperCase()}" registered!`);
+    closeAccountModalView();
+  }
+
+  function executeLoginAction() {
+    const userInput = document.getElementById("loginUser").value.trim().toLowerCase();
+    const passInput = document.getElementById("loginPass").value;
+    const registry = JSON.parse(localStorage.getItem("user_registry_db"));
+
+    if (registry[userInput] !== undefined && registry[userInput] === passInput) {
+      sessionStorage.setItem("active_session_state", "true");
+      sessionStorage.setItem("active_session_username", userInput);
+      document.getElementById("securityOverlay").style.display = "none";
+      document.getElementById("operatorDisplayBadge").innerHTML = "HI! " + userInput.toUpperCase() + " 🖕";
+      
+      toggleAdminFeatures(userInput);
+      renderActiveAvatarIdentityCard(userInput);
+      initNetworkMessengerEngine(userInput);
+
+      document.getElementById("loginUser").value = "";
+      document.getElementById("loginPass").value = "";
+    } else {
+      alert("🔒 Access Rejected: Invalid credentials.");
+    }
+  }
+
+  function executeLogoutAction() {
+    if (confirm("Log out of system terminal window?")) {
+      if (myPeerInstance) myPeerInstance.destroy();
+      sessionStorage.removeItem("active_session_state");
+      sessionStorage.removeItem("active_session_username");
+      document.getElementById("operatorDisplayBadge").innerHTML = "HI! NONE 🖕";
+      document.getElementById("adminCreateUserBtn").style.display = "none";
+      document.getElementById("adminManageUsersBtn").style.display = "none";
+      document.getElementById("operatorAvatarBadgeDisplay").style.display = "none";
+      document.getElementById("securityOverlay").style.display = "flex";
+      document.getElementById("loginUser").focus();
+    }
+  }
+
+  function openPasswordModalView() {
+    document.getElementById("passwordModal").style.display = "flex";
+    document.getElementById("passConfirmUser").value = sessionStorage.getItem("active_session_username") || "";
+  }
+
+  function closePasswordModalView() {
+    document.getElementById("passwordModal").style.display = "none";
+  }
+
+  function executePasswordModification() {
+    const userIn = document.getElementById("passConfirmUser").value.trim().toLowerCase();
+    const oldPass = document.getElementById("passOldValue").value;
+    const newPass = document.getElementById("passNewValue").value;
+
+    const registry = JSON.parse(localStorage.getItem("user_registry_db"));
+    if (registry[userIn] === undefined || registry[userIn] !== oldPass) return alert("Incorrect verification configurations.");
+
+    registry[userIn] = newPass;
+    localStorage.setItem("user_registry_db", JSON.stringify(registry));
+    alert("✔ Security key re-assigned successfully.");
+    closePasswordModalView();
+  }
+
+  /* --- INVENTORY LIST OPERATIONS AND BULK DATA CODE --- */
+  function exportInventoryToExcel() {
+    if (inventory.length === 0) return alert("Inventory list is empty.");
+    const formattedData = inventory.map(item => ({ "Item Name": item.name, "Price (PHP)": item.price, "Stock Quantity": item.qty }));
+    const worksheet = XLSX.utils.json_to_sheet(formattedData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Inventory Stock");
+    XLSX.writeFile(workbook, "Streetscape_Inventory_Stock.xlsx");
+  }
+
+  function importInventoryFromExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+        let parsedItems = [];
+        rows.forEach(row => {
+          const name = row["Item Name"] || row["Item"] || row["item"];
+          const price = parseFloat(row["Price (PHP)"] || row["Price"] || row["price"]);
+          const qty = parseInt(row["Stock Quantity"] || row["Quantity"] || row["qty"]);
+          if (name && !isNaN(price) && !isNaN(qty)) {
+            parsedItems.push({ name: String(name).toUpperCase().trim(), price, qty });
+          }
+        });
+        if (parsedItems.length > 0) {
+          if (confirm(`Append ${parsedItems.length} items? (Click Cancel to completely overwrite current stock)`)) {
+            inventory = inventory.concat(parsedItems);
+          } else {
+            inventory = parsedItems;
+          }
+          displayInventory();
+        }
+      } catch (err) { alert("Error reading spreadsheet layout context."); }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function saveInventory(isAutosave = false) {
+    localStorage.setItem("inventorySystemDataV2_Partitioned", JSON.stringify({ inventory, orderBatches }));
+    const badge = document.getElementById("autosaveBadge");
+    const currentTime = new Date().toLocaleTimeString();
+    if (isAutosave) {
+      badge.innerText = `Autosaved: ${currentTime}`;
+      badge.style.color = "#4ade80";
+    } else {
+      badge.innerText = `Saved Manually: ${currentTime}`;
+      badge.style.color = "#60a5fa";
+      alert("Inventory saved successfully.");
+    }
+  }
+
+  function loadInventory() {
+    const savedData = localStorage.getItem("inventorySystemDataV2_Partitioned");
+    if (!savedData) { displayInventory(); return; }
+    const data = JSON.parse(savedData);
+    inventory = data.inventory || [];
+    orderBatches = data.orderBatches || [];
+    displayInventory();
+    displayCarbonCopyHistory();
+  }
+
+  function addItem() {
+    const name = document.getElementById("itemName").value.toUpperCase();
+    const price = parseFloat(document.getElementById("itemPrice").value);
+    const qty = parseInt(document.getElementById("itemQty").value);
+    if (!name || isNaN(price) || price <= 0 || isNaN(qty) || qty < 0) return alert("Invalid entry details.");
+    inventory.push({ name, price, qty });
+    displayInventory();
+    document.getElementById("itemName").value = "";
+    document.getElementById("itemPrice").value = "";
+    document.getElementById("itemQty").value = "";
+  }
+
+  function displayInventory() {
+    const tbody = document.querySelector("#inventoryTable tbody");
+    tbody.innerHTML = "";
+    inventory.forEach((item, index) => {
+      let rowStyleClass = item.qty === 0 ? "out-of-stock" : (item.qty < 2 ? "low-stock" : "");
+      tbody.innerHTML += `
+        <tr class="${rowStyleClass}">
+          <td style="font-weight: bold; color: #fff;">${item.name}</td>
+          <td>₱${item.price.toFixed(2)}</td>
+          <td>${item.qty}</td>
+          <td><button class="buy-btn" onclick="purchaseItem(${index})" ${item.qty === 0 ? 'disabled style="opacity:0.3;"' : ''}>Buy</button></td>
+          <td><button class="edit-btn" onclick="editInventoryItem(${index})">Edit</button></td>
+          <td><button class="delete-item-btn" onclick="deleteInventoryItem(${index})">Delete</button></td>
+        </tr>
+      `;
+    });
+    filterInventory();
+  }
+
+  function editInventoryItem(index) {
+    let newPrice = parseFloat(prompt("Update price:", inventory[index].price));
+    let newQty = parseInt(prompt("Update stock quantity:", inventory[index].qty));
+    if (isNaN(newPrice) || newPrice <= 0 || i+sNaN(newQty) || newQty < 0) return alert("Changes rejected.");
+    inventory[index].price = newPrice;
+    inventory[index].qty = newQty;
+    displayInventory();
+  }
+
+  function deleteInventoryItem(index) {
+    if (confirm("Remove item from database?")) { inventory.splice(index, 1); displayInventory(); }
+  }
+
+  function filterInventory() {
+    const query = document.getElementById("searchBar").value.toLowerCase();
+    document.querySelectorAll("#inventoryTable tbody tr").forEach(row => {
+      row.style.display = row.cells[0].innerText.toLowerCase().includes(query) ? "" : "none";
+    });
+  }
+
+  function sortInventoryAlphabetically() {
+    inventory.sort((a, b) => a.name.localeCompare(b.name));
+    displayInventory();
+  }
+
+  function purchaseItem(index) {
+    let buyQty = parseInt(prompt(`Enter quantity to purchase for ${inventory[index].name}:`));
+    if (isNaN(buyQty) || buyQty <= 0 || buyQty > inventory[index].qty) return alert("Invalid execution quantity.");
+    
+    // Triggering the coin sound effect asset sequence
+    buySoundEffect.currentTime = 0;
+    buySoundEffect.play().catch(error => console.log("Audio play blocked by browser policies until direct user engagement sequence happens:", error));
+
+    inventory[index].qty -= buyQty;
+    currentBasket.push({ name: inventory[index].name, qty: buyQty, price: inventory[index].price, total: buyQty * inventory[index].price, isUnlisted: false });
+    displayInventory();
+    displayActiveBasket();
+  }
+
+  function purchaseUnlistedItem() {
+    const name = document.getElementById("customName").value.trim().toUpperCase();
+    const price = parseFloat(document.getElementById("customPrice").value);
+    const qty = parseInt(document.getElementById("customQty").value);
+    if (!name || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) return alert("Invalid target metrics.");
+    currentBasket.push({ name: name + " *", qty, price, total: qty * price, isUnlisted: true });
+    displayActiveBasket();
+    document.getElementById("customName").value = "";
+    document.getElementById("customPrice").value = "";
+    document.getElementById("customQty").value = "1";
+  }
+
+  function displayActiveBasket() {
+    const section = document.getElementById("activeBasketSection");
+    const tbody = document.querySelector("#activeBasketTable tbody");
+    if (currentBasket.length === 0) { section.style.display = "none"; return; }
+    section.style.display = "block";
+    tbody.innerHTML = "";
+    let runningTotal = 0;
+    currentBasket.forEach((item, index) => {
+      runningTotal += item.total;
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>${item.name}</strong></td>
+          <td>${item.qty}</td>
+          <td>₱${item.price.toFixed(2)}</td>
+          <td>₱${item.total.toFixed(2)}</td>
+          <td><button class="cancel-basket-btn" onclick="cancelBasketItem(${index})">Cancel</button></td>
+        </tr>
+      `;
+    });
+    document.getElementById("basketTotalDisplay").innerHTML = `Current Basket Total: ₱${runningTotal.toFixed(2)}`;
+  }
+
+  function cancelBasketItem(index) {
+    const canceled = currentBasket[index];
+    if (!canceled.isUnlisted) {
+      const invIdx = inventory.findIndex(i => i.name === canceled.name || i.name === canceled.name.replace(" *", ""));
+      if (invIdx !== -1) inventory[invIdx].qty += canceled.qty;
+    }
+    currentBasket.splice(index, 1);
+    displayInventory();
+    displayActiveBasket();
+  }
+
+  function finalizeBatchOrder() {
+    if (currentBasket.length === 0) return;
+    let batchTotal = 0;
+    currentBasket.forEach(i => batchTotal += i.total);
+    orderBatches.push({
+      id: "BATCH-" + Math.floor(100000 + Math.random() * 900000),
+      date: new Date().toISOString(),
+      items: [...currentBasket],
+      totalValue: batchTotal,
+      issuedBy: sessionStorage.getItem("active_session_username") || "system"
+    });
+    currentBasket = [];
+    displayActiveBasket();
+    displayCarbonCopyHistory();
+  }
+
+  function displayCarbonCopyHistory() {
+    const container = document.getElementById("carbonCopyLogs");
+    container.innerHTML = "";
+    let grandTotal = 0;
+    if (orderBatches.length === 0) {
+      container.innerHTML = `<p style="color: #a1a1aa; font-style: italic; margin: 0;">No finalized transaction batches recorded yet.</p>`;
+      document.getElementById("grandTotal").innerHTML = `Grand Total Revenue: ₱0.00`;
+      return;
+    }
+    orderBatches.forEach((batch, idx) => {
+      grandTotal += batch.totalValue;
+      let rows = "";
+      batch.items.forEach(i => {
+        rows += `<tr><td style="text-align:left;">• ${i.name}</td><td>${i.qty}</td><td>₱${i.price.toFixed(2)}</td><td>₱${i.total.toFixed(2)}</td></tr>`;
+      });
+      container.innerHTML += `
+        <div class="batch-container">
+          <div class="batch-header">
+            <span>📄 <strong>${batch.id}</strong> (${batch.issuedBy.toUpperCase()})</span>
+            <span class="cc-watermark">[ CARBON COPY ]</span>
+            <span>📅 ${new Date(batch.date).toLocaleString()}</span>
+          </div>
+          <table style="width:100%; font-size:13px; background:#18181b; margin-top:5px;">
+            <thead><tr style="background:#3f3f46;"><th>Item Name</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="batch-actions-wrapper">
+            <button class="print-batch-btn" onclick="printSingleBatchReceipt(${idx})">🖨 Print Receipt</button>
+            <div style="font-weight:bold; color:#4ade80;">Batch Subtotal: ₱${batch.totalValue.toFixed(2)}</div>
+          </div>
+        </div>
+      `;
+    });
+    document.getElementById("grandTotal").innerHTML = `Grand Total Revenue: ₱${grandTotal.toFixed(2)}`;
+  }
+
+  function printSingleBatchReceipt(index) {
+    const batch = orderBatches[index];
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: [80, 150] });
+    doc.setFontSize(14).setFont("Helvetica", "bold").text("STREETSCAPE", 40, 12, { align: "center" });
+    doc.setFontSize(8).setFont("Helvetica", "normal").text(`Batch: ${batch.id}`, 5, 22);
+    doc.text(`Cashier: ${batch.issuedBy.toUpperCase()}`, 5, 27);
+    let y = 37;
+    batch.items.forEach(i => {
+      doc.text(`${i.name} x${i.qty}`, 5, y);
+      doc.text(`P${i.total.toFixed(2)}`, 75, y, { align: "right" });
+      y += 5;
+    });
+    doc.setFont("Helvetica", "bold").text(`TOTAL: P${batch.totalValue.toFixed(2)}`, 75, y + 5, { align: "right" });
+    doc.save(`Receipt-${batch.id}.pdf`);
+  }
+
+  function generateTimeframeReport() {
+    const timeframe = document.getElementById("timeframeSelect").value;
+    currentReportType = timeframe.toUpperCase();
+    let flat = [];
+    orderBatches.forEach(b => b.items.forEach(i => flat.push({ ...i, date: b.date })));
+    const now = new Date();
+    currentFilteredReport = flat.filter(p => {
+      const d = new Date(p.date);
+      if (timeframe === "daily") return d.toDateString() === now.toDateString();
+      if (timeframe === "weekly") return (now - d) / (1000 * 60 * 60 * 24) <= 7;
+      if (timeframe === "monthly") return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      if (timeframe === "yearly") return d.getFullYear() === now.getFullYear();
+      return false;
+    });
+    displayFilteredReportUI(timeframe);
+  }
+
+  function displayFilteredReportUI(timeframe) {
+    const container = document.getElementById("reportContainer");
+    const summary = document.getElementById("reportSummary");
+    document.getElementById("reportTitle").innerText = `${timeframe.toUpperCase()} PERFORMANCE REPORT`;
+    if (currentFilteredReport.length === 0) {
+      summary.innerHTML = "<p>No matches recorded within selected scope metrics parameters.</p>";
+      container.style.display = "block";
+      return;
+    }
+    let sales = 0, units = 0, items = {};
+    currentFilteredReport.forEach(p => { sales += p.total; units += p.qty; items[p.name] = (items[p.name] || 0) + p.qty; });
+    let rows = "<ul>";
+    for (const [k, v] of Object.entries(items)) rows += `<li><strong>${k}</strong>: ${v} units</li>`;
+    summary.innerHTML = `<p><strong>Revenue:</strong> ₱${sales.toFixed(2)}</p><p><strong>Units Sold:</strong> ${units}</p><h4>Breakdown:</h4>${rows}</ul>`;
+    container.style.display = "block";
+  }
+
+  function downloadReportPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(16).text(`STREETSCAPE ${currentReportType} REPORT`, 20, 20);
+    doc.setFontSize(11).text(document.getElementById("reportSummary").innerText, 20, 35);
+    doc.save(`Report-${currentReportType}.pdf`);
+  }
+
+  function clearReportDisplay() { document.getElementById("reportContainer").style.display = "none"; }
+  function clearHistory() { if (confirm("Wipe all transaction history frames?")) { orderBatches = []; displayCarbonCopyHistory(); clearReportDisplay(); } }
+  
+  function downloadPDF() {
+    if (orderBatches.length === 0) return;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.text("Finalized Transaction Logs", 20, 20);
+    let y = 35;
+    orderBatches.forEach(b => {
+      doc.text(`Batch ${b.id} (${b.issuedBy.toUpperCase()}) - Total: P${b.totalValue.toFixed(2)}`, 20, y);
+      y += 8;
+    });
+    doc.save("batch-summary.pdf");
+  }
+</script>
+</body>
+</html>
